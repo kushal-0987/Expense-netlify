@@ -141,36 +141,116 @@ export const pinLogin = createServerFn({ method: "POST" })
     if (!member || member.status !== "active") {
       throw new Error(data.email ? "No active household member found with that Gmail" : "Member not found");
     }
-    const { data: pin } = await sb.from("member_pins").select("*").eq("member_id", member.id).maybeSingle();
-    if (!pin) throw new Error("No PIN has been set for this member yet");
-    const now = new Date();
-    if (isLocked(pin.locked_until, now)) throw new Error("Too many wrong tries. Try again in 15 minutes.");
+    return performMemberPinAuth(sb, member.id, data.pin, data.email ? "Wrong Gmail or PIN" : "Wrong PIN");
+  });
 
-    const { createClient } = await import("@supabase/supabase-js");
-    const key =
-      process.env["SUPABASE_PUBLISHABLE_KEY"] ||
-      process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
-      (typeof import.meta !== "undefined" ? import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY : "") ||
-      "";
-    const supabaseUrl =
-      process.env["SUPABASE_URL"] ||
-      process.env["VITE_SUPABASE_URL"] ||
-      (typeof import.meta !== "undefined" ? import.meta.env?.VITE_SUPABASE_URL : "") ||
-      "";
-    const pub = createClient(supabaseUrl, key, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { fetch: (input, init) => {
+/** Shared PIN authentication helper used by both invite-link login and family-selector PIN login. */
+async function performMemberPinAuth(
+  sb: Awaited<ReturnType<typeof admin>>,
+  memberId: string,
+  pinInput: string,
+  wrongPinMessage = "Wrong PIN",
+) {
+  const { data: pin } = await sb.from("member_pins").select("*").eq("member_id", memberId).maybeSingle();
+  if (!pin) throw new Error("No PIN has been set for this member yet");
+  const now = new Date();
+  if (isLocked(pin.locked_until, now)) throw new Error("Too many wrong tries. Try again in 15 minutes.");
+
+  const { createClient } = await import("@supabase/supabase-js");
+  const key =
+    process.env["SUPABASE_PUBLISHABLE_KEY"] ||
+    process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+    (typeof import.meta !== "undefined" ? import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY : "") ||
+    "";
+  const supabaseUrl =
+    process.env["SUPABASE_URL"] ||
+    process.env["VITE_SUPABASE_URL"] ||
+    (typeof import.meta !== "undefined" ? import.meta.env?.VITE_SUPABASE_URL : "") ||
+    "";
+  const pub = createClient(supabaseUrl, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
         const h = new Headers(init?.headers);
         if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`) h.delete("Authorization");
         h.set("apikey", key);
         return fetch(input, { ...init, headers: h });
-      } },
-    });
-    const { data: auth, error } = await pub.auth.signInWithPassword({ email: pinEmail(member.id), password: await derivePassword(member.id, data.pin) });
-    if (error || !auth.session) {
-      await sb.from("member_pins").update(afterFailedAttempt(pin.failed_attempts, now)).eq("member_id", member.id);
-      throw new Error("Wrong Gmail or PIN");
-    }
-    await sb.from("member_pins").update({ failed_attempts: 0, locked_until: null }).eq("member_id", member.id);
-    return { access_token: auth.session.access_token, refresh_token: auth.session.refresh_token };
+      },
+    },
+  });
+  const { data: auth, error } = await pub.auth.signInWithPassword({
+    email: pinEmail(memberId),
+    password: await derivePassword(memberId, pinInput),
+  });
+  if (error || !auth.session) {
+    await sb.from("member_pins").update(afterFailedAttempt(pin.failed_attempts, now)).eq("member_id", memberId);
+    throw new Error(wrongPinMessage);
+  }
+  await sb.from("member_pins").update({ failed_attempts: 0, locked_until: null }).eq("member_id", memberId);
+  return { access_token: auth.session.access_token, refresh_token: auth.session.refresh_token };
+}
+
+/** Public: list families/households that have at least one active member with a PIN. */
+export const listPinFamilies = createServerFn({ method: "POST" }).handler(async () => {
+  const sb = await admin();
+  const { data: pins } = await sb.from("member_pins").select("member_id");
+  const pinIds = (pins ?? []).map((p) => p.member_id);
+  if (!pinIds.length) return [] as { id: string; name: string }[];
+
+  const { data: members } = await sb
+    .from("group_members")
+    .select("group_id")
+    .in("id", pinIds)
+    .eq("status", "active");
+  const groupIds = Array.from(new Set((members ?? []).map((m) => m.group_id)));
+  if (!groupIds.length) return [] as { id: string; name: string }[];
+
+  const { data: groups } = await sb
+    .from("groups")
+    .select("id, name")
+    .in("id", groupIds)
+    .order("name");
+
+  return (groups ?? []).map((g) => ({ id: g.id, name: g.name }));
+});
+
+/** Public: list active members in a selected family who have a PIN set. */
+export const listFamilyPinMembers = createServerFn({ method: "POST" })
+  .inputValidator((d: { groupId: string }) => {
+    if (!uuidRe.test(d.groupId)) throw new Error("Invalid family");
+    return d;
+  })
+  .handler(async ({ data }) => {
+    const sb = await admin();
+    const { data: members } = await sb
+      .from("group_members")
+      .select("id, name")
+      .eq("group_id", data.groupId)
+      .eq("status", "active")
+      .order("name");
+    const ids = (members ?? []).map((m) => m.id);
+    if (!ids.length) return [] as { id: string; name: string }[];
+    const { data: pins } = await sb.from("member_pins").select("member_id").in("member_id", ids);
+    const withPin = new Set((pins ?? []).map((p) => p.member_id));
+    return (members ?? []).filter((m) => withPin.has(m.id)).map((m) => ({ id: m.id, name: m.name }));
+  });
+
+/** Public: sign in from /auth by selecting Family + User + PIN. */
+export const pinLoginByFamily = createServerFn({ method: "POST" })
+  .inputValidator((d: { groupId: string; memberId: string; pin: string }) => {
+    if (!uuidRe.test(d.groupId)) throw new Error("Choose your family");
+    if (!uuidRe.test(d.memberId)) throw new Error("Choose your name");
+    if (!isValidPin(d.pin)) throw new Error("Wrong PIN");
+    return d;
+  })
+  .handler(async ({ data }) => {
+    const sb = await admin();
+    const { data: member } = await sb
+      .from("group_members")
+      .select("id, status")
+      .eq("id", data.memberId)
+      .eq("group_id", data.groupId)
+      .maybeSingle();
+    if (!member || member.status !== "active") throw new Error("Member not found");
+    return performMemberPinAuth(sb, member.id, data.pin, "Wrong PIN");
   });

@@ -1,14 +1,18 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CheckCircle2, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Home, KeyRound, Loader2, MailCheck, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Logo } from "@/components/app/Logo";
 import { SocialButtons } from "@/components/app/SocialButtons";
+import { listFamilyPinMembers, listPinFamilies, pinLoginByFamily } from "@/lib/pin/member-pin.functions";
+import { isValidPin } from "@/lib/pin/rules";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -24,7 +28,7 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-type Mode = "signin" | "signup" | "forgot";
+type Mode = "signin" | "pin" | "signup" | "forgot";
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -35,6 +39,58 @@ function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<null | "confirm" | "reset">(null);
+
+  // PIN login state
+  const fetchFamilies = useServerFn(listPinFamilies);
+  const fetchMembers = useServerFn(listFamilyPinMembers);
+  const submitPinLogin = useServerFn(pinLoginByFamily);
+  const [families, setFamilies] = useState<{ id: string; name: string }[]>([]);
+  const [familiesLoading, setFamiliesLoading] = useState(false);
+  const [familiesLoaded, setFamiliesLoaded] = useState(false);
+  const [selectedFamilyId, setSelectedFamilyId] = useState("");
+  const [familyMembers, setFamilyMembers] = useState<{ id: string; name: string }[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [selectedMemberId, setSelectedMemberId] = useState("");
+  const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
+
+  useEffect(() => {
+    if (mode !== "pin" || familiesLoaded) return;
+    setFamiliesLoading(true);
+    fetchFamilies()
+      .then((list) => {
+        setFamilies(list);
+        setFamiliesLoaded(true);
+        if (list.length === 1) {
+          setSelectedFamilyId(list[0].id);
+        }
+      })
+      .catch((err) => {
+        toast.error(err instanceof Error ? err.message : "Could not load families");
+      })
+      .finally(() => setFamiliesLoading(false));
+  }, [mode, familiesLoaded, fetchFamilies]);
+
+  useEffect(() => {
+    if (!selectedFamilyId) {
+      setFamilyMembers([]);
+      setSelectedMemberId("");
+      return;
+    }
+    setMembersLoading(true);
+    setSelectedMemberId("");
+    fetchMembers({ data: { groupId: selectedFamilyId } })
+      .then((list) => {
+        setFamilyMembers(list);
+        if (list.length === 1) {
+          setSelectedMemberId(list[0].id);
+        }
+      })
+      .catch((err) => {
+        toast.error(err instanceof Error ? err.message : "Could not load family members");
+      })
+      .finally(() => setMembersLoading(false));
+  }, [selectedFamilyId, fetchMembers]);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +112,17 @@ function AuthPage() {
     try {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+        toast.success("Welcome back!");
+        navigate({ to: "/dashboard", replace: true });
+      } else if (mode === "pin") {
+        if (!selectedFamilyId) throw new Error("Choose your family first");
+        if (!selectedMemberId) throw new Error("Choose your name");
+        if (!isValidPin(pin)) throw new Error("Enter your 4 to 6 digit PIN");
+        const tokens = await submitPinLogin({
+          data: { groupId: selectedFamilyId, memberId: selectedMemberId, pin },
+        });
+        const { error } = await supabase.auth.setSession(tokens);
         if (error) throw error;
         toast.success("Welcome back!");
         navigate({ to: "/dashboard", replace: true });
@@ -138,75 +205,209 @@ function AuthPage() {
           ) : (
             <div className="card-surface p-6 sm:p-8 fade-up">
               <h2 className="text-2xl font-semibold tracking-tight">
-                {mode === "signin" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password"}
+                {mode === "signin"
+                  ? "Welcome back"
+                  : mode === "pin"
+                    ? "Sign in with PIN"
+                    : mode === "signup"
+                      ? "Create your account"
+                      : "Reset your password"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {mode === "forgot"
                   ? "Enter your email and we'll send you a reset link."
-                  : "Manage your household money together."}
+                  : mode === "pin"
+                    ? "Choose your family, pick your name and enter your PIN."
+                    : "Manage your household money together."}
               </p>
 
               {mode !== "forgot" && (
                 <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)} className="mt-6">
-                  <TabsList className="grid w-full grid-cols-2">
+                  <TabsList className="grid w-full grid-cols-3">
                     <TabsTrigger value="signin">Sign in</TabsTrigger>
+                    <TabsTrigger
+                      value="pin"
+                      className="gap-1.5 font-semibold text-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      PIN Login
+                    </TabsTrigger>
                     <TabsTrigger value="signup">Sign up</TabsTrigger>
                   </TabsList>
                 </Tabs>
               )}
 
+              {mode === "signin" && (
+                <button
+                  type="button"
+                  onClick={() => setMode("pin")}
+                  className="mt-4 flex w-full items-center justify-between gap-3 rounded-xl border border-primary/35 bg-primary-soft/60 px-4 py-3 text-left transition hover:border-primary hover:bg-primary-soft"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+                      <KeyRound className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-foreground">Login with Family PIN</div>
+                      <div className="truncate text-xs text-muted-foreground">Select your family &amp; name — no password needed</div>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-bold text-primary">
+                    Quick
+                  </span>
+                </button>
+              )}
+
               <form onSubmit={submit} className="mt-6 space-y-4">
-                {mode === "signup" && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="name">Full name</Label>
-                    <Input id="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kushal Pokhrel" autoComplete="name" />
-                  </div>
-                )}
-                <div className="space-y-1.5">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
-                </div>
-                {mode !== "forgot" && (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="password">Password</Label>
-                      {mode === "signin" && (
-                        <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={() => setMode("forgot")}>
-                          Forgot password?
-                        </button>
-                      )}
+                {mode === "pin" ? (
+                  <>
+                    {familiesLoading ? (
+                      <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin" /> Loading families…
+                      </div>
+                    ) : families.length === 0 ? (
+                      <div className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+                        No families have PIN login enabled yet. Ask your family admin to set a PIN for you in <strong>Members</strong>.
+                      </div>
+                    ) : (
+                      <>
+                        <div className="space-y-1.5">
+                          <Label className="flex items-center gap-1.5">
+                            <Home className="h-3.5 w-3.5 text-primary" /> Select family
+                          </Label>
+                          <Select value={selectedFamilyId} onValueChange={setSelectedFamilyId}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Choose your family" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {families.map((f) => (
+                                <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="flex items-center gap-1.5">
+                            <User className="h-3.5 w-3.5 text-primary" /> Select your name
+                          </Label>
+                          <Select
+                            value={selectedMemberId}
+                            onValueChange={setSelectedMemberId}
+                            disabled={!selectedFamilyId || membersLoading}
+                          >
+                            <SelectTrigger>
+                              <SelectValue
+                                placeholder={
+                                  membersLoading
+                                    ? "Loading members…"
+                                    : !selectedFamilyId
+                                      ? "Select a family first"
+                                      : "Choose your name"
+                                }
+                              />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {familyMembers.map((m) => (
+                                <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label htmlFor="pin-login-input">4–6 digit PIN</Label>
+                          <div className="relative">
+                            <Input
+                              id="pin-login-input"
+                              type={showPin ? "text" : "password"}
+                              inputMode="numeric"
+                              maxLength={6}
+                              required
+                              value={pin}
+                              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                              placeholder="••••"
+                              autoComplete="one-time-code"
+                              className="pr-10 tracking-widest"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPin((v) => !v)}
+                              aria-label={showPin ? "Hide PIN" : "Show PIN"}
+                              className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
+                            >
+                              {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <Button
+                          type="submit"
+                          size="lg"
+                          className="w-full bg-gradient-primary shadow-glow"
+                          disabled={busy || !selectedFamilyId || !selectedMemberId || !isValidPin(pin)}
+                        >
+                          {busy ? <Loader2 className="animate-spin" /> : <KeyRound className="h-4 w-4" />}
+                          Sign in with PIN
+                        </Button>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {mode === "signup" && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="name">Full name</Label>
+                        <Input id="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kushal Pokhrel" autoComplete="name" />
+                      </div>
+                    )}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="email">Email</Label>
+                      <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
                     </div>
-                    <div className="relative">
-                      <Input
-                        id="password"
-                        type={showPassword ? "text" : "password"}
-                        required
-                        minLength={mode === "signup" ? 8 : 1}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                        className="pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        aria-label={showPassword ? "Hide password" : "Show password"}
-                        className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
-                      >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <Button type="submit" size="lg" className="w-full" disabled={busy}>
-                  {busy && <Loader2 className="animate-spin" />}
-                  {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
-                </Button>
-                {mode === "forgot" && (
-                  <Button type="button" variant="ghost" className="w-full" onClick={() => setMode("signin")}>
-                    Back to sign in
-                  </Button>
+                    {mode !== "forgot" && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="password">Password</Label>
+                          {mode === "signin" && (
+                            <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={() => setMode("forgot")}>
+                              Forgot password?
+                            </button>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Input
+                            id="password"
+                            type={showPassword ? "text" : "password"}
+                            required
+                            minLength={mode === "signup" ? 8 : 1}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="••••••••"
+                            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                            className="pr-10"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                            className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <Button type="submit" size="lg" className="w-full" disabled={busy}>
+                      {busy && <Loader2 className="animate-spin" />}
+                      {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
+                    </Button>
+                    {mode === "forgot" && (
+                      <Button type="button" variant="ghost" className="w-full" onClick={() => setMode("signin")}>
+                        Back to sign in
+                      </Button>
+                    )}
+                  </>
                 )}
               </form>
 
