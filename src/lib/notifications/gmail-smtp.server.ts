@@ -66,7 +66,7 @@ export async function sendViaGmailSmtp(params: {
   });
 
   try {
-    const fromHeader = process.env["EMAIL_FROM"] || `Family Expense Tracker <${config.user}>`;
+    const fromHeader = process.env["EMAIL_FROM"] || config.user;
     const info = await transporter.sendMail({
       from: fromHeader || getEmailFrom(),
       replyTo: config.user,
