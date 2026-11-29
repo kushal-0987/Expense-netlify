@@ -45,7 +45,7 @@ export const Route = createFileRoute("/_authenticated/_shell/expenses/")({
 function ExpensesPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { expenses, members, memberName, fmt, can, group } = useGroup();
+  const { expenses, members, memberName, addedByName, fmt, can, group } = useGroup();
   const [detail, setDetail] = useState<Expense | null>(null);
   const [q, setQ] = useState(search.q ?? "");
   const [page, setPage] = useState(1);
@@ -76,13 +76,14 @@ function ExpensesPage() {
 
   function exportCsv() {
     downloadCsv(`${group.name.replace(/\W+/g, "-").toLowerCase()}-expenses.csv`, [
-      ["Date", "Time", "Title", "Category", "Paid by", "Amount", "Split", "Shares", "Notes"],
+      ["Date", "Time", "Title", "Category", "Paid by", "Added by", "Amount", "Split", "Shares", "Notes"],
       ...filtered.map((e) => [
         e.expense_date,
         e.expense_time?.slice(0, 5) ?? "",
         e.title,
         getCategory(e.category).label,
         memberName(e.paid_by),
+        addedByName(e.created_by),
         minorToInput(e.amount_minor),
         e.split_method,
         e.participants.map((p) => `${memberName(p.member_id)}: ${minorToInput(p.share_minor)}`).join("; "),
@@ -151,6 +152,7 @@ function ExpensesPage() {
                     <th className="px-5 py-3">Expense</th>
                     <th className="px-3 py-3">Category</th>
                     <th className="px-3 py-3">Paid by</th>
+                    <th className="px-3 py-3">Added by</th>
                     <th className="px-3 py-3">Split with</th>
                     <th className="px-3 py-3">Date</th>
                     <th className="px-5 py-3 text-right">Amount</th>
@@ -172,6 +174,7 @@ function ExpensesPage() {
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2"><MemberAvatar name={memberName(e.paid_by)} seed={e.paid_by} size="xs" />{memberName(e.paid_by)}</div>
                       </td>
+                      <td className="px-3 py-3 text-muted-foreground">{addedByName(e.created_by)}</td>
                       <td className="px-3 py-3">
                         <div className="flex -space-x-1.5">
                           {e.participants.slice(0, 5).map((p) => (
@@ -193,7 +196,7 @@ function ExpensesPage() {
                     <CategoryIcon category={e.category} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-bold">{e.title}</div>
-                      <div className="text-xs text-muted-foreground">{memberName(e.paid_by)} · {formatDate(e.expense_date)}</div>
+                      <div className="text-xs text-muted-foreground">{memberName(e.paid_by)} paid · Added by {addedByName(e.created_by)} · {formatDate(e.expense_date)}</div>
                     </div>
                     <div className="tabular text-sm font-semibold">{fmt(e.amount_minor)}</div>
                   </button>

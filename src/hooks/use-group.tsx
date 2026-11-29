@@ -20,6 +20,8 @@ interface GroupContextValue extends GroupBundle {
   activeMembers: Member[];
   memberById: (id: string) => Member | undefined;
   memberName: (id: string) => string;
+  memberByUserId: (uid: string) => Member | undefined;
+  addedByName: (uid: string) => string;
   fmt: (minor: number, opts?: { signed?: boolean; compact?: boolean }) => string;
   switchGroup: (id: string) => void;
   refresh: () => Promise<void>;
@@ -80,6 +82,7 @@ export function useGroupLoader(user: User): GroupGateState & { memberships: Memb
     const me = bundle.members.find((m) => m.user_id === user.id) ?? null;
     const isAdmin = me?.role === "admin" && me.status === "active";
     const byId = new Map(bundle.members.map((m) => [m.id, m]));
+    const byUserId = new Map(bundle.members.filter((m) => !!m.user_id).map((m) => [m.user_id!, m]));
     const expenseMap = new Map(bundle.expenses.map((e) => [e.id, e]));
     let balances: Map<string, MemberBalance>;
     try {
@@ -109,6 +112,8 @@ export function useGroupLoader(user: User): GroupGateState & { memberships: Memb
       activeMembers: bundle.members.filter((m) => m.status === "active"),
       memberById: (id) => byId.get(id),
       memberName: (id) => byId.get(id)?.name ?? "Former member",
+      memberByUserId: (uid) => byUserId.get(uid),
+      addedByName: (uid) => byUserId.get(uid)?.name ?? (uid === user.id ? (profile.data?.full_name || user.email || "You") : "Household member"),
       fmt: (minor, opts) => formatMoney(minor, bundle.group.currency, opts),
       switchGroup,
       refresh,

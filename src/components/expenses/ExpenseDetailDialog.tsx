@@ -30,7 +30,7 @@ import { EmailAuditDialog } from "@/components/notifications/EmailAuditDialog";
 const SPLIT_LABEL = { equal: "Split equally", exact: "Exact amounts", percentage: "By percentage", individual: "Individual expense" } as const;
 
 export function ExpenseDetailDialog({ expense, onOpenChange }: { expense: Expense | null; onOpenChange: (v: boolean) => void }) {
-  const { fmt, memberName, memberById, can, refresh, group } = useGroup();
+  const { fmt, memberName, addedByName, memberById, can, refresh, group } = useGroup();
   const navigate = useNavigate();
   const sendNotify = useServerFn(notifyExpense);
   const [confirm, setConfirm] = useState(false);
@@ -107,7 +107,10 @@ export function ExpenseDetailDialog({ expense, onOpenChange }: { expense: Expens
                 <div className="text-xs font-semibold text-muted-foreground">Total</div>
                 <div className="tabular text-3xl font-semibold">{fmt(e.amount_minor)}</div>
                 <div className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <User className="h-3.5 w-3.5" /> Paid by <span className="font-semibold text-foreground">{memberName(e.paid_by)}</span> · {SPLIT_LABEL[e.split_method]}
+                  <User className="h-3.5 w-3.5 shrink-0" /> Paid by <span className="font-semibold text-foreground">{memberName(e.paid_by)}</span> · {SPLIT_LABEL[e.split_method]}
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Added by <span className="font-semibold text-foreground">{addedByName(e.created_by)}</span>
                 </div>
               </div>
               <div>

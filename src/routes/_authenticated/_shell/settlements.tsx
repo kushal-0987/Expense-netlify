@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/_shell/settlements")({
 type Filter = "all" | "pending" | "completed";
 
 function SettlementsPage() {
-  const { settlements, memberName, fmt, can, refresh } = useGroup();
+  const { settlements, memberName, addedByName, fmt, can, refresh } = useGroup();
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -75,7 +75,7 @@ function SettlementsPage() {
                     <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
                       {memberName(s.payer_member_id)} <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" /> {memberName(s.receiver_member_id)}
                     </div>
-                    <div className="text-xs text-muted-foreground">{formatDate(s.settlement_date)}{s.notes && ` · ${s.notes}`}</div>
+                    <div className="text-xs text-muted-foreground">{formatDate(s.settlement_date)} · Added by {addedByName(s.created_by)}{s.notes && ` · ${s.notes}`}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

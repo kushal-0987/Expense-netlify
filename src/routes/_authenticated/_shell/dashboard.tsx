@@ -281,7 +281,7 @@ function Dashboard() {
                       <span className="transition-transform duration-300 group-hover:scale-110"><CategoryIcon category={e.category} /></span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold">{e.title}</div>
-                        <div className="text-xs text-muted-foreground">{memberName(e.paid_by)} paid · {formatDate(e.expense_date)}</div>
+                        <div className="text-xs text-muted-foreground">{memberName(e.paid_by)} paid · Added by {g.addedByName(e.created_by)} · {formatDate(e.expense_date)}</div>
                       </div>
                       <div className="tabular text-sm font-semibold">{fmt(e.amount_minor)}</div>
                       <ArrowUpRight className="h-4 w-4 text-muted-foreground opacity-0 transition-all group-hover:opacity-100" />
