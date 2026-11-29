@@ -80,13 +80,13 @@ export function PaymentDetailsDialog({ member, onClose }: { member: Member | nul
           </div>
           <div className="space-y-1.5">
             <Label>eSewa QR picture</Label>
-            <div className="flex items-center gap-4 rounded-xl border border-dashed p-3">
+            <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl border border-dashed p-3">
               <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
                 {shown ? <img src={shown} alt="eSewa QR" className="h-full w-full object-contain" /> : existing.isLoading && member?.esewa_qr_path && !removeQr ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : <QrCode className="h-8 w-8 text-muted-foreground" />}
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 text-center sm:text-left">
                 <p className="text-xs text-muted-foreground">Open eSewa → My QR, take a screenshot, and upload it here.</p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap justify-center sm:justify-start gap-2">
                   <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()}><ImagePlus /> {shown ? "Change" : "Upload"}</Button>
                   {shown && (
                     <Button type="button" size="sm" variant="ghost" onClick={() => { setFile(null); setPreview(null); setRemoveQr(true); }}><Trash2 /> Remove</Button>

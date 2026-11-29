@@ -305,14 +305,14 @@ function BalancesPage() {
               <ul className="space-y-3">
                 {suggestions.map((t) => (
                   <li key={`${t.from}-${t.to}`} className="rounded-xl border p-3">
-                    <div className="flex items-center gap-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
                       <MemberAvatar name={memberName(t.from)} seed={t.from} size="xs" />
                       <span className="font-semibold">{memberName(t.from)}</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       <MemberAvatar name={memberName(t.to)} seed={t.to} size="xs" />
                       <span className="font-semibold">{memberName(t.to)}</span>
                     </div>
-                    <div className="mt-2 flex items-center justify-between">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                       <span className="tabular text-lg font-semibold text-primary">{fmt(t.amount)}</span>
                       {can.recordSettlementBetween(t.from, t.to) && (
                         <Button size="sm" variant="soft" onClick={() => setSettle({ payer: t.from, receiver: t.to, amountMinor: t.amount })}>Record payment</Button>
