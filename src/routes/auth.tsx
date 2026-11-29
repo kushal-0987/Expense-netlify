@@ -271,20 +271,23 @@ function AuthPage() {
                       </div>
                     ) : (
                       <>
-                        <div className="space-y-1.5">
-                          <Label className="flex items-center gap-1.5">
-                            <Home className="h-3.5 w-3.5 text-primary" /> Select family
-                          </Label>
-                          <Select value={selectedFamilyId} onValueChange={setSelectedFamilyId}>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Choose your family" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {families.map((f) => (
-                                <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                        <div className="relative overflow-hidden rounded-xl border-2 border-primary bg-primary-soft p-4 shadow-glow">
+                          <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-gradient-primary" />
+                          <div className="space-y-2 pl-2">
+                            <Label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-primary">
+                              <Home className="h-3.5 w-3.5" /> Step 1 · Select family
+                            </Label>
+                            <Select value={selectedFamilyId} onValueChange={setSelectedFamilyId}>
+                              <SelectTrigger className="h-11 bg-card text-base font-semibold">
+                                <SelectValue placeholder="Choose your family" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {families.map((f) => (
+                                  <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
 
                         <div className="space-y-1.5">
