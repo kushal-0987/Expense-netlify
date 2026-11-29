@@ -212,7 +212,7 @@ function BalancesPage() {
                 const hasEmail = !!debtor?.email;
                 return (
                   <li key={`p-${key}`} className="flex items-center gap-2.5 rounded-xl border p-2.5">
-                    <MemberAvatar name={memberName(t.from)} seed={t.from} size="sm" />
+                    <MemberAvatar name={memberName(t.from)} seed={t.from} src={debtor?.avatar_url} size="sm" />
                     <div className="min-w-0 flex-1 text-xs">
                       <div className="font-semibold text-sm truncate">{memberName(t.from)}</div>
                       <div className="text-muted-foreground truncate">
@@ -280,7 +280,7 @@ function BalancesPage() {
                   <tr key={m.id}>
                     <td className="px-6 py-3">
                       <div className="flex items-center gap-2.5">
-                        <MemberAvatar name={m.name} seed={m.id} size="sm" />
+                        <MemberAvatar name={m.name} seed={m.id} src={m.avatar_url} size="sm" />
                         <span className="font-semibold">{m.name}{m.id === me?.id && <span className="text-muted-foreground"> (you)</span>}</span>
                       </div>
                     </td>
@@ -306,10 +306,10 @@ function BalancesPage() {
                 {suggestions.map((t) => (
                   <li key={`${t.from}-${t.to}`} className="rounded-xl border p-3">
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <MemberAvatar name={memberName(t.from)} seed={t.from} size="xs" />
+                      <MemberAvatar name={memberName(t.from)} seed={t.from} src={memberById(t.from)?.avatar_url} size="xs" />
                       <span className="font-semibold">{memberName(t.from)}</span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      <MemberAvatar name={memberName(t.to)} seed={t.to} size="xs" />
+                      <MemberAvatar name={memberName(t.to)} seed={t.to} src={memberById(t.to)?.avatar_url} size="xs" />
                       <span className="font-semibold">{memberName(t.to)}</span>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">

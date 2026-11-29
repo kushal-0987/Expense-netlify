@@ -5,6 +5,7 @@ import { LogOut, Wallet } from "lucide-react";
 import { PaymentDetailsDialog } from "@/components/payments/PaymentDetailsDialog";
 import { useGroup } from "@/hooks/use-group";
 import { PageHeader } from "@/components/app/PageHeader";
+import { AvatarUpload } from "@/components/app/AvatarUpload";
 import { useSignOut } from "@/components/app/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,6 +69,15 @@ function SettingsPage() {
       <Card>
         <CardHeader><CardTitle>Your profile</CardTitle></CardHeader>
         <CardContent className="space-y-4">
+          {me && (
+            <AvatarUpload
+              groupId={group.id}
+              memberId={me.id}
+              name={me.name || profile?.full_name || user.email || "You"}
+              avatarUrl={me.avatar_url ?? profile?.avatar_url}
+              onChanged={refresh}
+            />
+          )}
           <div className="space-y-1.5"><Label>Email</Label><Input value={user.email ?? ""} disabled /></div>
           <div className="space-y-1.5"><Label htmlFor="fn">Full name</Label><Input id="fn" maxLength={60} value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
           <Button onClick={() => run(() => updateProfile(user.id, { full_name: fullName.trim() }), "Profile saved")}>Save profile</Button>

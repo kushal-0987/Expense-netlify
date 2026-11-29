@@ -306,7 +306,7 @@ function Dashboard() {
                 {memberRows.map(({ m, b }, i) => (
                   <li key={m.id} className="group">
                     <div className="flex items-center gap-3">
-                      <MemberAvatar name={m.name} seed={m.id} size="sm" className="transition-transform group-hover:scale-110" />
+                      <MemberAvatar name={m.name} seed={m.id} src={m.avatar_url} size="sm" className="transition-transform group-hover:scale-110" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold">{m.name}{m.id === me?.id && <span className="font-normal text-muted-foreground"> (you)</span>}</div>
                         <div className="text-xs text-muted-foreground">Paid {fmt(b.paid)}</div>
@@ -337,8 +337,8 @@ function Dashboard() {
                   {suggestions.slice(0, 4).map((t) => (
                     <li key={`${t.from}-${t.to}`} onMouseMove={spotlight} className="interactive-card flex items-center gap-2 rounded-xl border p-3">
                       <div className="flex -space-x-2">
-                        <MemberAvatar name={memberName(t.from)} seed={t.from} size="xs" className="ring-2 ring-card" />
-                        <MemberAvatar name={memberName(t.to)} seed={t.to} size="xs" className="ring-2 ring-card" />
+                        <MemberAvatar name={memberName(t.from)} seed={t.from} src={g.memberById(t.from)?.avatar_url} size="xs" className="ring-2 ring-card" />
+                        <MemberAvatar name={memberName(t.to)} seed={t.to} src={g.memberById(t.to)?.avatar_url} size="xs" className="ring-2 ring-card" />
                       </div>
                       <div className="min-w-0 flex-1 text-sm">
                         <span className="font-semibold">{memberName(t.from)}</span>

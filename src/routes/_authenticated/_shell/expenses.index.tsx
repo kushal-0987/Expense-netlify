@@ -45,7 +45,7 @@ export const Route = createFileRoute("/_authenticated/_shell/expenses/")({
 function ExpensesPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { expenses, members, memberName, addedByName, fmt, can, group } = useGroup();
+  const { expenses, members, memberById, memberName, addedByName, fmt, can, group } = useGroup();
   const [detail, setDetail] = useState<Expense | null>(null);
   const [q, setQ] = useState(search.q ?? "");
   const [page, setPage] = useState(1);
@@ -172,13 +172,13 @@ function ExpensesPage() {
                       </td>
                       <td className="px-3 py-3"><CategoryBadge category={e.category} /></td>
                       <td className="px-3 py-3">
-                        <div className="flex items-center gap-2"><MemberAvatar name={memberName(e.paid_by)} seed={e.paid_by} size="xs" />{memberName(e.paid_by)}</div>
+                        <div className="flex items-center gap-2"><MemberAvatar name={memberName(e.paid_by)} seed={e.paid_by} src={memberById(e.paid_by)?.avatar_url} size="xs" />{memberName(e.paid_by)}</div>
                       </td>
                       <td className="px-3 py-3 text-muted-foreground">{addedByName(e.created_by)}</td>
                       <td className="px-3 py-3">
                         <div className="flex -space-x-1.5">
                           {e.participants.slice(0, 5).map((p) => (
-                            <MemberAvatar key={p.id} name={memberName(p.member_id)} seed={p.member_id} size="xs" className="ring-2 ring-card" />
+                            <MemberAvatar key={p.id} name={memberName(p.member_id)} seed={p.member_id} src={memberById(p.member_id)?.avatar_url} size="xs" className="ring-2 ring-card" />
                           ))}
                         </div>
                       </td>

@@ -198,7 +198,7 @@ export function ExpenseForm({ expense }: { expense?: Expense | undefined }) {
               <div className="space-y-2 pl-2">
                 <Label className="text-sm font-bold uppercase tracking-wide text-primary">Paid by</Label>
                 <div className="flex items-center gap-3">
-                  {paidBy && <MemberAvatar name={formMembers.find((m) => m.id === paidBy)?.name ?? "?"} seed={paidBy} size="sm" />}
+                  {paidBy && <MemberAvatar name={formMembers.find((m) => m.id === paidBy)?.name ?? "?"} seed={paidBy} src={formMembers.find((m) => m.id === paidBy)?.avatar_url} size="sm" />}
                   <Select value={paidBy} onValueChange={setPaidBy}>
                     <SelectTrigger className="h-11 flex-1 bg-card text-base font-semibold"><SelectValue placeholder="Choose who paid" /></SelectTrigger>
                     <SelectContent>
@@ -261,7 +261,7 @@ export function ExpenseForm({ expense }: { expense?: Expense | undefined }) {
                     return (
                       <li key={r.memberId} className="flex items-center gap-3 px-3 py-2.5">
                         <Checkbox checked={r.included} onCheckedChange={(v) => patchRow(r.memberId, { included: v === true })} aria-label={`Include ${m.name}`} />
-                        <MemberAvatar name={m.name} seed={m.id} size="sm" />
+                        <MemberAvatar name={m.name} seed={m.id} src={m.avatar_url} size="sm" />
                         <span className={cn("flex-1 text-sm font-semibold", !r.included && "text-muted-foreground line-through")}>{m.name}</span>
                         {method === "exact" && r.included && (
                           <div className="relative w-32">

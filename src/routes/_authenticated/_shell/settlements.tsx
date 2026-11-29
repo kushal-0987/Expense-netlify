@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/_shell/settlements")({
 type Filter = "all" | "pending" | "completed";
 
 function SettlementsPage() {
-  const { settlements, memberName, addedByName, fmt, can, refresh } = useGroup();
+  const { settlements, memberById, memberName, addedByName, fmt, can, refresh } = useGroup();
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -68,8 +68,8 @@ function SettlementsPage() {
               <li key={s.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className="flex -space-x-2">
-                    <MemberAvatar name={memberName(s.payer_member_id)} seed={s.payer_member_id} size="sm" className="ring-2 ring-card" />
-                    <MemberAvatar name={memberName(s.receiver_member_id)} seed={s.receiver_member_id} size="sm" className="ring-2 ring-card" />
+                    <MemberAvatar name={memberName(s.payer_member_id)} seed={s.payer_member_id} src={memberById(s.payer_member_id)?.avatar_url} size="sm" className="ring-2 ring-card" />
+                    <MemberAvatar name={memberName(s.receiver_member_id)} seed={s.receiver_member_id} src={memberById(s.receiver_member_id)?.avatar_url} size="sm" className="ring-2 ring-card" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">

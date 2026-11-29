@@ -99,7 +99,7 @@ function MembersPage() {
           return (
             <div key={m.id} className={`card-surface p-5 fade-up ${m.status === "inactive" ? "opacity-70" : ""}`}>
               <div className="flex items-start gap-3">
-                <MemberAvatar name={m.name} seed={m.id} size="lg" />
+                <MemberAvatar name={m.name} seed={m.id} src={m.avatar_url} size="lg" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-base font-semibold">{m.name}{m.id === me?.id && <span className="text-sm font-semibold text-muted-foreground"> (you)</span>}</div>
                   <div className="truncate text-xs text-muted-foreground">{m.email ?? "No email"}</div>

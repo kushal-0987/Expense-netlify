@@ -120,7 +120,7 @@ export function ExpenseDetailDialog({ expense, onOpenChange }: { expense: Expens
                     const m = memberById(p.member_id);
                     return (
                       <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-                        <MemberAvatar name={m?.name ?? "?"} seed={p.member_id} size="xs" />
+                        <MemberAvatar name={m?.name ?? "?"} seed={p.member_id} src={m?.avatar_url} size="xs" />
                         <span className="flex-1 text-sm">{m?.name ?? "Former member"}</span>
                         {p.percentage_bps != null && <span className="text-xs text-muted-foreground">{formatPercent(p.percentage_bps)}</span>}
                         <span className="tabular text-sm font-bold">{fmt(p.share_minor)}</span>

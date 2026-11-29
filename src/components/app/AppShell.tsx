@@ -106,7 +106,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </nav>
       <div className="flex items-center gap-3 rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-3 transition-colors hover:bg-sidebar-accent">
-        <MemberAvatar name={displayName} seed={me?.id ?? user.id} size="sm" />
+        <MemberAvatar name={displayName} seed={me?.id ?? user.id} src={me?.avatar_url ?? profile?.avatar_url} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-sidebar-accent-foreground">{displayName}</div>
           <div className="text-xs">{isAdmin ? "Admin" : "Member"}</div>
@@ -146,7 +146,7 @@ function TopBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
         <NotificationsMenu userId={user.id} />
         <DropdownMenu>
           <DropdownMenuTrigger className="ml-1 rounded-full outline-none ring-offset-2 ring-offset-background transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring" aria-label="Account menu">
-            <MemberAvatar name={displayName} seed={me?.id ?? user.id} size="sm" />
+            <MemberAvatar name={displayName} seed={me?.id ?? user.id} src={me?.avatar_url ?? profile?.avatar_url} size="sm" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel>
