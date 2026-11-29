@@ -161,7 +161,7 @@ export function ExpenseDetailDialog({ expense, onOpenChange }: { expense: Expens
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <DialogTitle>Delete this expense?</DialogTitle>
+            <AlertDialogTitle>Delete this expense?</AlertDialogTitle>
             <AlertDialogDescription>Everyone's balance will be recalculated. This can't be undone.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

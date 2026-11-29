@@ -198,9 +198,113 @@ function Dashboard() {
         <StatCard label="Pending settlements" icon={Clock} tone="amber" amount={stats.pendingCount} delay={320} hint={stats.pendingCount ? `${fmt(stats.pendingAmount)} awaiting confirmation` : "Nothing waiting"} />
       </div>
 
+      {/* Activity */}
+      <div className="grid gap-6 xl:grid-cols-3 xl:items-start">
+        <Card className="fade-up xl:col-span-2" style={{ ["--delay" as string]: "200ms" }}>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle>Recent expenses</CardTitle>
+            <Button variant="link" size="sm" asChild className="px-0">
+              <Link to="/expenses">View all <ArrowRight /></Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="px-3 sm:px-6">
+            {expenses.length === 0 ? (
+              <EmptyState
+                icon={Receipt}
+                title="No expenses yet"
+                body="Add your first shared expense — rent, groceries or a dinner out."
+                action={can.addExpense ? <Button asChild><Link to="/expenses/new"><Plus /> Add expense</Link></Button> : undefined}
+              />
+            ) : (
+              <ul className="space-y-1">
+                {expenses.slice(0, 6).map((e, i) => (
+                  <li key={e.id} className="fade-up" style={{ ["--delay" as string]: `${240 + i * 60}ms` }}>
+                    <button className="group flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-all duration-200 hover:translate-x-1 hover:bg-muted" onClick={() => setDetail(e)}>
+                      <span className="transition-transform duration-300 group-hover:scale-110"><CategoryIcon category={e.category} /></span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold">{e.title}</div>
+                        <div className="text-xs text-muted-foreground">{memberName(e.paid_by)} paid · Added by {g.addedByName(e.created_by)} · {formatDate(e.expense_date)}</div>
+                      </div>
+                      <div className="tabular text-sm font-semibold">{fmt(e.amount_minor)}</div>
+                      <ArrowUpRight className="h-4 w-4 text-muted-foreground opacity-0 transition-all group-hover:opacity-100" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="space-y-6">
+          <Card className="fade-up" style={{ ["--delay" as string]: "260ms" }}>
+            <CardHeader className="flex-row items-center justify-between space-y-0">
+              <CardTitle>Member balances</CardTitle>
+              <Button variant="link" size="sm" asChild className="px-0">
+                <Link to="/balances">Details <ArrowRight /></Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-4">
+                {memberRows.map(({ m, b }, i) => (
+                  <li key={m.id} className="group">
+                    <div className="flex items-center gap-3">
+                      <MemberAvatar name={m.name} seed={m.id} src={m.avatar_url} size="sm" className="transition-transform group-hover:scale-110" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold">{m.name}{m.id === me?.id && <span className="font-normal text-muted-foreground"> (you)</span>}</div>
+                        <div className="text-xs text-muted-foreground">Paid {fmt(b.paid)}</div>
+                      </div>
+                      <BalanceAmount minor={b.net} className="text-sm font-semibold" />
+                    </div>
+                    <div className="ml-11 mt-2 h-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={cn("grow-x h-full rounded-full", b.net > 0 ? "bg-success" : b.net < 0 ? "bg-destructive" : "bg-muted-foreground/30")}
+                        style={{ width: `${Math.max(4, (Math.abs(b.net) / maxAbsNet) * 100)}%`, ["--delay" as string]: `${320 + i * 80}ms` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card className="fade-up" style={{ ["--delay" as string]: "320ms" }}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> Suggested settlements</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {suggestions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Everyone is settled up.</p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {suggestions.slice(0, 4).map((t) => (
+                    <li key={`${t.from}-${t.to}`} onMouseMove={spotlight} className="interactive-card flex items-center gap-2 rounded-xl border p-3">
+                      <div className="flex -space-x-2">
+                        <MemberAvatar name={memberName(t.from)} seed={t.from} src={g.memberById(t.from)?.avatar_url} size="xs" className="ring-2 ring-card" />
+                        <MemberAvatar name={memberName(t.to)} seed={t.to} src={g.memberById(t.to)?.avatar_url} size="xs" className="ring-2 ring-card" />
+                      </div>
+                      <div className="min-w-0 flex-1 text-sm">
+                        <span className="font-semibold">{memberName(t.from)}</span>
+                        <span className="text-muted-foreground"> → </span>
+                        <span className="font-semibold">{memberName(t.to)}</span>
+                        <div className="tabular font-semibold text-primary">{fmt(t.amount)}</div>
+                      </div>
+                      {can.recordSettlementBetween(t.from, t.to) && (
+                        <Button size="sm" variant="soft" onClick={() => setSettle({ payer: t.from, receiver: t.to, amountMinor: t.amount })}>
+                          Settle
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
       {/* Charts */}
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="fade-up xl:col-span-2" style={{ ["--delay" as string]: "200ms" }}>
+        <Card className="fade-up xl:col-span-2" style={{ ["--delay" as string]: "380ms" }}>
           <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
             <div>
               <CardTitle>Spending trend</CardTitle>
@@ -217,7 +321,7 @@ function Dashboard() {
             </div>
           </CardContent>
         </Card>
-        <Card className="fade-up" style={{ ["--delay" as string]: "280ms" }}>
+        <Card className="fade-up" style={{ ["--delay" as string]: "440ms" }}>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle>By category</CardTitle>
             <Button variant="link" size="sm" asChild className="px-0">
@@ -254,110 +358,6 @@ function Dashboard() {
             )}
           </CardContent>
         </Card>
-      </div>
-
-      {/* Activity */}
-      <div className="grid gap-6 xl:grid-cols-3 xl:items-start">
-        <Card className="fade-up xl:col-span-2" style={{ ["--delay" as string]: "320ms" }}>
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle>Recent expenses</CardTitle>
-            <Button variant="link" size="sm" asChild className="px-0">
-              <Link to="/expenses">View all <ArrowRight /></Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="px-3 sm:px-6">
-            {expenses.length === 0 ? (
-              <EmptyState
-                icon={Receipt}
-                title="No expenses yet"
-                body="Add your first shared expense — rent, groceries or a dinner out."
-                action={can.addExpense ? <Button asChild><Link to="/expenses/new"><Plus /> Add expense</Link></Button> : undefined}
-              />
-            ) : (
-              <ul className="space-y-1">
-                {expenses.slice(0, 6).map((e, i) => (
-                  <li key={e.id} className="fade-up" style={{ ["--delay" as string]: `${380 + i * 60}ms` }}>
-                    <button className="group flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-all duration-200 hover:translate-x-1 hover:bg-muted" onClick={() => setDetail(e)}>
-                      <span className="transition-transform duration-300 group-hover:scale-110"><CategoryIcon category={e.category} /></span>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">{e.title}</div>
-                        <div className="text-xs text-muted-foreground">{memberName(e.paid_by)} paid · Added by {g.addedByName(e.created_by)} · {formatDate(e.expense_date)}</div>
-                      </div>
-                      <div className="tabular text-sm font-semibold">{fmt(e.amount_minor)}</div>
-                      <ArrowUpRight className="h-4 w-4 text-muted-foreground opacity-0 transition-all group-hover:opacity-100" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <div className="space-y-6">
-          <Card className="fade-up" style={{ ["--delay" as string]: "380ms" }}>
-            <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle>Member balances</CardTitle>
-              <Button variant="link" size="sm" asChild className="px-0">
-                <Link to="/balances">Details <ArrowRight /></Link>
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-4">
-                {memberRows.map(({ m, b }, i) => (
-                  <li key={m.id} className="group">
-                    <div className="flex items-center gap-3">
-                      <MemberAvatar name={m.name} seed={m.id} src={m.avatar_url} size="sm" className="transition-transform group-hover:scale-110" />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">{m.name}{m.id === me?.id && <span className="font-normal text-muted-foreground"> (you)</span>}</div>
-                        <div className="text-xs text-muted-foreground">Paid {fmt(b.paid)}</div>
-                      </div>
-                      <BalanceAmount minor={b.net} className="text-sm font-semibold" />
-                    </div>
-                    <div className="ml-11 mt-2 h-1 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className={cn("grow-x h-full rounded-full", b.net > 0 ? "bg-success" : b.net < 0 ? "bg-destructive" : "bg-muted-foreground/30")}
-                        style={{ width: `${Math.max(4, (Math.abs(b.net) / maxAbsNet) * 100)}%`, ["--delay" as string]: `${450 + i * 80}ms` }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card className="fade-up" style={{ ["--delay" as string]: "440ms" }}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> Suggested settlements</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {suggestions.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Everyone is settled up.</p>
-              ) : (
-                <ul className="space-y-2.5">
-                  {suggestions.slice(0, 4).map((t) => (
-                    <li key={`${t.from}-${t.to}`} onMouseMove={spotlight} className="interactive-card flex items-center gap-2 rounded-xl border p-3">
-                      <div className="flex -space-x-2">
-                        <MemberAvatar name={memberName(t.from)} seed={t.from} src={g.memberById(t.from)?.avatar_url} size="xs" className="ring-2 ring-card" />
-                        <MemberAvatar name={memberName(t.to)} seed={t.to} src={g.memberById(t.to)?.avatar_url} size="xs" className="ring-2 ring-card" />
-                      </div>
-                      <div className="min-w-0 flex-1 text-sm">
-                        <span className="font-semibold">{memberName(t.from)}</span>
-                        <span className="text-muted-foreground"> → </span>
-                        <span className="font-semibold">{memberName(t.to)}</span>
-                        <div className="tabular font-semibold text-primary">{fmt(t.amount)}</div>
-                      </div>
-                      {can.recordSettlementBetween(t.from, t.to) && (
-                        <Button size="sm" variant="soft" onClick={() => setSettle({ payer: t.from, receiver: t.to, amountMinor: t.amount })}>
-                          Settle
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
       <ExpenseDetailDialog expense={detail} onOpenChange={(v) => !v && setDetail(null)} />
