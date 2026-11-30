@@ -1,7 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowRight, ArrowUpRight, BarChart3, Clock, Handshake, LineChart, Plus, Receipt, Sparkles, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { ArrowRight, ArrowUpRight, BarChart3, BellRing, Clock, Handshake, LineChart, Loader2, Plus, Receipt, Sparkles, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { useGroup } from "@/hooks/use-group";
+import { notifyDue } from "@/lib/notifications/notification.functions";
+import { showBrowserNotification } from "@/lib/notifications/web-push";
 import { StatCard, spotlight } from "@/components/app/StatCard";
 import { AnimatedNumber } from "@/components/app/AnimatedNumber";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -63,12 +67,45 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
 
 function Dashboard() {
   const g = useGroup();
-  const { expenses, settlements, members, balances, me, fmt, memberName, can, group } = g;
+  const { expenses, settlements, members, balances, me, isAdmin, fmt, memberName, can, group } = g;
   const [detail, setDetail] = useState<Expense | null>(null);
   const [settle, setSettle] = useState<SettlementPrefill | null>(null);
   const [chartType, setChartType] = useState<"bar" | "area">("bar");
   const [months, setMonths] = useState<"6" | "12">("6");
   const [activeCat, setActiveCat] = useState<number | null>(null);
+  const [remindingKey, setRemindingKey] = useState<string | null>(null);
+  const sendDueReminder = useServerFn(notifyDue);
+
+  async function pushSuggestedReminder(from: string, to: string, amount: number) {
+    const debtor = g.memberById(from);
+    if (!debtor?.email) {
+      toast.error(`${memberName(from)} does not have an email address configured`);
+      return;
+    }
+    const key = `${from}-${to}`;
+    setRemindingKey(key);
+    try {
+      const res = await sendDueReminder({
+        data: {
+          groupId: group.id,
+          debtorMemberId: from,
+          receiverMemberId: to,
+          amountMinor: amount,
+          appUrl: typeof window !== "undefined" ? window.location.origin : undefined,
+        },
+      });
+      if (res.success) toast.success(res.message);
+      else if (!res.providerConfigured) toast.warning(res.message);
+      else toast.error(res.message);
+      showBrowserNotification(`Due Reminder: ${memberName(from)}`, {
+        body: `Payment reminder of ${fmt(amount)} sent to ${debtor.email}.`,
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send reminder");
+    } finally {
+      setRemindingKey(null);
+    }
+  }
 
   const stats = useMemo(() => {
     const thisMonth = filterByRange(expenses, presetRange("this_month"));
@@ -288,11 +325,29 @@ function Dashboard() {
                         <span className="font-semibold">{memberName(t.to)}</span>
                         <div className="tabular font-semibold text-primary">{fmt(t.amount)}</div>
                       </div>
-                      {can.recordSettlementBetween(t.from, t.to) && (
-                        <Button size="sm" variant="soft" onClick={() => setSettle({ payer: t.from, receiver: t.to, amountMinor: t.amount })}>
-                          Settle
-                        </Button>
-                      )}
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {(isAdmin || t.from !== me?.id) && (
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={!g.memberById(t.from)?.email || remindingKey === `${t.from}-${t.to}`}
+                            onClick={() => pushSuggestedReminder(t.from, t.to, t.amount)}
+                            title={g.memberById(t.from)?.email ? `Push reminder to ${g.memberById(t.from)?.email}` : "Add member email to send notification"}
+                            aria-label="Push notification"
+                          >
+                            {remindingKey === `${t.from}-${t.to}` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                            ) : (
+                              <BellRing className="h-3.5 w-3.5 text-primary" />
+                            )}
+                          </Button>
+                        )}
+                        {can.recordSettlementBetween(t.from, t.to) && (
+                          <Button size="sm" variant="soft" onClick={() => setSettle({ payer: t.from, receiver: t.to, amountMinor: t.amount })}>
+                            Settle
+                          </Button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>

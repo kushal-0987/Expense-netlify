@@ -325,7 +325,7 @@ function BalancesPage() {
                           <Button size="sm" variant="outline" onClick={() => setPay({ receiver, amountText: fmt(t.amount) })}><Wallet /> Pay on eSewa</Button>
                         ) : null;
                       })()}
-                      {t.from !== me?.id && (
+                      {(isAdmin || t.from !== me?.id) && (
                         <>
                           <Button
                             size="sm"
@@ -341,9 +341,11 @@ function BalancesPage() {
                             )}
                             Push notification
                           </Button>
-                          <Button size="sm" variant="ghost" asChild>
-                            <a href={remindLink(t.from, t.to, t.amount)} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a>
-                          </Button>
+                          {t.from !== me?.id && (
+                            <Button size="sm" variant="ghost" asChild>
+                              <a href={remindLink(t.from, t.to, t.amount)} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a>
+                            </Button>
+                          )}
                         </>
                       )}
                       {isAdmin && (

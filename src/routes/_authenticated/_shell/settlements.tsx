@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowRight, Check, Handshake, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, BellRing, Check, Handshake, Loader2, Plus, Trash2 } from "lucide-react";
 import { useGroup } from "@/hooks/use-group";
 import type { Settlement } from "@/lib/data/types";
 import { completeSettlement, deleteSettlement } from "@/lib/data/api";
+import { notifyPendingSettlement } from "@/lib/notifications/notification.functions";
+import { showBrowserNotification } from "@/lib/notifications/web-push";
 import { PageHeader } from "@/components/app/PageHeader";
 import { EmptyState } from "@/components/app/EmptyState";
 import { MemberAvatar } from "@/components/app/MemberAvatar";
@@ -22,10 +25,35 @@ export const Route = createFileRoute("/_authenticated/_shell/settlements")({
 type Filter = "all" | "pending" | "completed";
 
 function SettlementsPage() {
-  const { settlements, memberById, memberName, addedByName, fmt, can, refresh } = useGroup();
+  const { settlements, memberById, memberName, addedByName, fmt, can, refresh, group } = useGroup();
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [pushingId, setPushingId] = useState<string | null>(null);
+  const pushPending = useServerFn(notifyPendingSettlement);
+
+  async function remindPending(s: Settlement) {
+    setPushingId(s.id);
+    try {
+      const res = await pushPending({
+        data: {
+          groupId: group.id,
+          settlementId: s.id,
+          appUrl: typeof window !== "undefined" ? window.location.origin : undefined,
+        },
+      });
+      if (res.acceptedCount > 0) toast.success(res.message);
+      else if (!res.providerConfigured) toast.warning(res.message);
+      else toast.info(res.message);
+      showBrowserNotification("Settlement Reminder Sent", {
+        body: `${fmt(s.amount_minor)} from ${memberName(s.payer_member_id)} to ${memberName(s.receiver_member_id)}.`,
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not send reminder");
+    } finally {
+      setPushingId(null);
+    }
+  }
 
   const list = settlements.filter((s) => filter === "all" || s.status === filter);
   const pendingCount = settlements.filter((s) => s.status === "pending").length;
@@ -78,9 +106,21 @@ function SettlementsPage() {
                     <div className="text-xs text-muted-foreground">{formatDate(s.settlement_date)} · Added by {addedByName(s.created_by)}{s.notes && ` · ${s.notes}`}</div>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <Badge variant={s.status === "completed" ? "success" : "warning"}>{s.status === "completed" ? "Completed" : "Pending"}</Badge>
-                  <span className="tabular w-32 text-right text-base font-semibold">{fmt(s.amount_minor)}</span>
+                  <span className="tabular text-right text-base font-semibold sm:w-28">{fmt(s.amount_minor)}</span>
+                  {s.status === "pending" && (
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      disabled={pushingId === s.id}
+                      onClick={() => remindPending(s)}
+                      title="Send push notification & email to confirm this settlement"
+                    >
+                      {pushingId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}
+                      Push notification
+                    </Button>
+                  )}
                   {can.completeSettlement(s) && (
                     <Button size="sm" variant="success" disabled={busy === s.id} onClick={() => act(s, "complete")}><Check /> Confirm</Button>
                   )}

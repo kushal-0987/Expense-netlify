@@ -698,3 +698,139 @@ export const retryEmailLog = createServerFn({ method: "POST" })
       message: `Retry failed: ${delivery.error}`,
     };
   });
+
+/**
+ * Reminds the receiver (and admins) about a pending settlement waiting for confirmation.
+ */
+export const notifyPendingSettlement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { groupId: string; settlementId: string; appUrl?: string }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(d.groupId)) throw new Error("Invalid household ID");
+    if (!/^[0-9a-f-]{36}$/i.test(d.settlementId)) throw new Error("Invalid settlement ID");
+    return d;
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { sendTrackedEmail, isAnyEmailProviderConfigured } = await import("./email-service.server");
+
+    const { data: group, error: groupErr } = await supabaseAdmin
+      .from("groups")
+      .select("id, name, currency")
+      .eq("id", data.groupId)
+      .single();
+    if (groupErr || !group) throw new Error("Household not found");
+
+    const { data: settlement, error: setErr } = await supabaseAdmin
+      .from("settlements")
+      .select("*")
+      .eq("id", data.settlementId)
+      .eq("group_id", data.groupId)
+      .single();
+    if (setErr || !settlement) throw new Error("Settlement not found");
+    if (settlement.status !== "pending") throw new Error("This settlement is already completed");
+
+    const { data: members } = await supabaseAdmin
+      .from("group_members")
+      .select("id, user_id, name, email, role, status")
+      .eq("group_id", data.groupId)
+      .eq("status", "active");
+    if (!members) throw new Error("Failed to load household members");
+
+    const payer = members.find((m) => m.id === settlement.payer_member_id);
+    const receiver = members.find((m) => m.id === settlement.receiver_member_id);
+    const payerName = payer?.name ?? "A member";
+    const receiverName = receiver?.name ?? "a member";
+    const amountFormatted = formatMoney(settlement.amount_minor, group.currency);
+    const appUrl = (data.appUrl || getBaseAppUrl()) + "/settlements";
+
+    // Notify receiver and any active admins with email
+    const targets = members.filter(
+      (m) => m.id === settlement.receiver_member_id || m.role === "admin",
+    );
+
+    let inAppCount = 0;
+    const acceptedEmails: string[] = [];
+    const failedEmails: string[] = [];
+    const seenEmails = new Set<string>();
+
+    for (const target of targets) {
+      if (target.user_id) {
+        try {
+          await supabaseAdmin.from("notifications").insert({
+            user_id: target.user_id,
+            group_id: data.groupId,
+            type: "settlement_pending",
+            title: `Confirm payment: ${amountFormatted} from ${payerName}`,
+            body: `${payerName} recorded a settlement to ${receiverName} in ${group.name}. Tap to review and confirm.`,
+            link: "/settlements",
+          });
+          inAppCount++;
+        } catch {
+          // non-fatal
+        }
+      }
+
+      const email = target.email?.trim().toLowerCase();
+      if (email && email.includes("@") && !seenEmails.has(email)) {
+        seenEmails.add(email);
+        const subject = `${group.name}: Confirm pending settlement of ${amountFormatted} from ${payerName}`;
+        const text = [
+          `${group.name} — Family Expense Tracker`,
+          ``,
+          `Hi ${target.name},`,
+          `${payerName} recorded a payment of ${amountFormatted} to ${receiverName} on ${settlement.settlement_date}.`,
+          `It is currently pending confirmation.`,
+          settlement.notes ? `Note: ${settlement.notes}` : "",
+          ``,
+          `Review and confirm: ${appUrl}`,
+        ].filter(Boolean).join("\n");
+
+        const html = `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:16px;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;font-size:15px;line-height:1.5;">
+  <div style="max-width:520px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;padding:24px;">
+    <div style="font-size:12px;font-weight:700;color:#0d9488;margin-bottom:4px;">Family Expense Tracker · ${group.name}</div>
+    <h2 style="margin:0 0 12px 0;font-size:18px;font-weight:700;color:#0f172a;">Pending Settlement Confirmation</h2>
+    <p style="margin:0 0 16px 0;color:#334155;">
+      Hi <strong>${target.name}</strong>, <strong>${payerName}</strong> recorded a payment of <strong>${amountFormatted}</strong> to <strong>${receiverName}</strong> (${settlement.settlement_date}).
+    </p>
+    ${settlement.notes ? `<p style="margin:0 0 16px 0;color:#475569;font-size:14px;">Note: ${settlement.notes}</p>` : ""}
+    <p style="margin:18px 0 0 0;">
+      <a href="${appUrl}" style="color:#0d9488;font-weight:600;text-decoration:underline;">Open Settlements to Confirm (${appUrl})</a>
+    </p>
+  </div>
+</body>
+</html>`;
+
+        const res = await sendTrackedEmail({
+          groupId: data.groupId,
+          recipientEmail: email,
+          recipientName: target.name,
+          recipientMemberId: target.id,
+          subject,
+          html,
+          text,
+          notificationType: "due_reminder",
+          idempotencyKey: `settlement-pending-${settlement.id}-${target.id}`,
+          metadata: { settlementId: settlement.id, amountMinor: settlement.amount_minor },
+        });
+        if (res.success) acceptedEmails.push(email);
+        else failedEmails.push(email);
+      }
+    }
+
+    const providerConfigured = isAnyEmailProviderConfigured();
+    return {
+      success: acceptedEmails.length > 0 || (failedEmails.length === 0 && inAppCount > 0),
+      acceptedCount: acceptedEmails.length,
+      failedCount: failedEmails.length,
+      inAppCount,
+      providerConfigured,
+      message:
+        acceptedEmails.length > 0
+          ? `Settlement reminder sent to ${acceptedEmails.join(", ")}!`
+          : !providerConfigured
+            ? `In-app alert sent. Configure an email provider in Vercel to also send Gmail alerts.`
+            : `In-app alert sent (${failedEmails.length} email delivery failed).`,
+    };
+  });
